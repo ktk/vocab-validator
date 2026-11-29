@@ -1,6 +1,6 @@
 [package]
 name = "zazuko-rvv"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 description = "Fast RDF vocabulary validator: checks every class and property IRI against well-known vocabularies (schema.org, OWL, SKOS, …)."
 license = "Apache-2.0"
