@@ -39,46 +39,57 @@ rvv update-vocabs
 ## Usage
 
 ```bash
-rvv validate path/to/file.ttl
-rvv validate path/to/file.nt
-rvv validate -          # read from stdin
+rvv validate data.ttl                  # one file
+rvv validate out/*.nt out/*.nq.gz      # several files, results per file
+cat data.nt | rvv validate             # stdin (or '-')
+rvv validate --json data.nq            # machine-readable result
+rvv validate --strict data.ttl         # https://schema.org/ terms count as errors
 ```
 
-The `--format` flag overrides auto-detection from extension (`turtle` or `ntriples`):
-
-```bash
-rvv validate --format turtle data.rdf
-```
+Formats: N-Triples (`.nt`), N-Quads (`.nq`), Turtle (`.ttl`), TriG (`.trig`), detected from the file
+extension; `-f/--format ntriples|nquads|turtle|trig` sets it for all inputs. Without a recognisable
+extension (stdin, `.rdf`, …) the input is read as N-Quads line by line, which also reads N-Triples.
+Gzip-compressed input is detected by its content (`data.nq.gz`, or piped through stdin).
 
 ### Output
 
-Results are grouped into three categories:
+Per file, results are grouped into three categories, followed by the number of triples checked:
 
 ```
 ❌ Invalid terms (1):
   - http://schema.org/naem (property)
 
-⚠️  HTTPS schema.org URLs (1):
+⚠️  HTTPS schema.org URLs (1) — use http:// instead:
   - https://schema.org/Person
 
-💡 Unknown vocabularies (1):
+💡 Unknown vocabularies (1) — not in cache:
   - http://example.org/custom/MyClass
+(3 triples checked)
 ```
 
-- **Invalid** — the namespace is known but the term doesn't exist. Exit code `1`.
-- **HTTPS schema.org** — using `https://schema.org/` instead of `http://schema.org/`. Exit code `0`.
-- **Unknown** — the namespace isn't in the vocabulary cache at all. Exit code `0`.
+- **Invalid**: the namespace is known but the term doesn't exist.
+- **HTTPS schema.org**: `https://schema.org/` instead of `http://schema.org/` (an error with `--strict`).
+- **Unknown**: the namespace isn't in the vocabulary cache; expected for project vocabularies.
 
-If everything is valid: `✅ All vocabulary usages are valid.`
+If everything is valid: `✅ All vocabulary usages are valid (N triples checked).` An input with no
+triples at all is pointed out, since it usually means an empty or wrongly generated file.
 
-N-Triples and N-Quads are parsed line-by-line, so a single malformed line is skipped with a warning rather than aborting the whole file.
+N-Triples and N-Quads are parsed line by line: a malformed line is skipped and reported as
+`file:line: skipped line: …` on stderr, and the rest of the file is still checked. A Turtle or TriG
+syntax error stops parsing of that file (`file: error: …`). Either way the result is incomplete, and
+the exit code says so.
+
+`--json` prints, per file: path, format, gzip, triples checked, invalid terms (with kind), https
+terms, unknown terms, skipped lines (line number and message) and a fatal error, plus the overall
+`valid` and `exit_code`.
 
 ### Exit codes
 
 | Code | Meaning |
 |------|---------|
-| `0` | Valid (warnings and unknown vocabularies don't fail) |
-| `1` | One or more invalid terms found |
+| `0` | Every input read completely; no invalid terms (https and unknown vocabularies are only warnings) |
+| `1` | Invalid terms found (with `--strict` also https://schema.org/ terms) |
+| `2` | An input could not be read or parsed completely: missing file, syntax error, skipped lines. Takes precedence over `1` |
 
 ## Vocabulary cache
 
@@ -97,7 +108,7 @@ rvv validate samples/valid.ttl        # ✅ all valid
 rvv validate samples/invalid.ttl      # ❌ invalid terms
 rvv validate samples/https_schema.ttl # ⚠️  https warnings
 rvv validate samples/unknown.ttl      # 💡 unknown vocabularies
-rvv validate samples/error_recovery.nt # line-by-line error recovery demo
+rvv validate samples/error_recovery.nt # line-by-line error recovery (exit 2)
 ```
 
 ## Built with

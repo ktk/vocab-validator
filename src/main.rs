@@ -12,27 +12,57 @@ struct Cli {
 
 #[derive(Subcommand, Debug)]
 enum Commands {
-    /// Validates the incoming RDF data stream
+    /// Validates the vocabulary usage of RDF files (N-Triples, N-Quads, Turtle, TriG; gzip is detected)
+    ///
+    /// Exit codes: 0 valid, 1 invalid terms (with --strict also https://schema.org/),
+    /// 2 an input could not be read or parsed completely (skipped lines, syntax error).
     Validate {
-        /// Input file to validate (use '-' for stdin)
+        /// Input files ('-' for stdin; default: stdin)
         #[arg(default_value = "-")]
-        input: String,
+        inputs: Vec<String>,
 
-        /// Format: ntriples or turtle (auto-detected from extension if omitted)
-        #[arg(short, long)]
-        format: Option<String>,
+        /// Format for all inputs: ntriples, nquads, turtle or trig (default: from the file
+        /// extension, otherwise N-Quads line by line, which also reads N-Triples)
+        #[arg(short, long, value_parser = parse_format)]
+        format: Option<validate::Format>,
+
+        /// Print the result as JSON (per file: triples checked, invalid, https, unknown, skipped lines)
+        #[arg(long)]
+        json: bool,
+
+        /// Treat https://schema.org/ terms as errors (exit 1)
+        #[arg(long)]
+        strict: bool,
     },
 
     /// Fetches the latest @zazuko/rdf-vocabularies from NPM and rebuilds the local cache
     UpdateVocabs,
 }
 
+fn parse_format(s: &str) -> Result<validate::Format, String> {
+    validate::Format::parse(s)
+        .ok_or_else(|| format!("unknown format '{s}' (ntriples, nquads, turtle, trig)"))
+}
+
 fn main() -> anyhow::Result<()> {
     let cli = Cli::parse();
 
-    match &cli.command {
-        Commands::Validate { input, format } => {
-            validate::run_validation(input, format.as_deref())?;
+    match cli.command {
+        Commands::Validate {
+            inputs,
+            format,
+            json,
+            strict,
+        } => {
+            let code = validate::run_validation(
+                &inputs,
+                &validate::Options {
+                    format,
+                    json,
+                    strict,
+                },
+            )?;
+            std::process::exit(code);
         }
         Commands::UpdateVocabs => {
             vocab::update_vocabs()?;
