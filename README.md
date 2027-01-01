@@ -105,3 +105,7 @@ rvv validate samples/error_recovery.nt # line-by-line error recovery demo
 - [sophia](https://github.com/pchampin/sophia_rs) — RDF parsing
 - [@zazuko/rdf-vocabularies](https://github.com/zazuko/rdf-vocabularies) — ontology data
 - [clap](https://github.com/clap-rs/clap) — CLI parsing
+
+## Agent skill
+
+`skill/rvv/SKILL.md` is an agent skill (`SKILL.md` format) that teaches coding agents when and how to run `rvv` and how to read its result. Copy or symlink the `skill/rvv` directory into your agent's skills directory (for Claude Code: `~/.claude/skills/rvv`).
